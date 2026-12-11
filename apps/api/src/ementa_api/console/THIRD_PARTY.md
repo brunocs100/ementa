@@ -1,7 +1,8 @@
 # Arquivos de terceiros no console
 
-O console não tem etapa de build (ADR 0012): estes arquivos estão copiados no repositório, sem
-alteração, e são servidos pela própria API em `/console/static`.
+O console não tem etapa de build (ADR 0012): estes arquivos estão copiados no repositório como
+foram publicados, só com a quebra de linha final que o pre-commit exige no `htmx.min.js` e nos
+`.svg`, e são servidos pela própria API em `/console/static`.
 
 | Arquivo | Origem | Versão | Licença |
 |---|---|---|---|
@@ -10,5 +11,5 @@ alteração, e são servidos pela própria API em `/console/static`.
 | `static/icons/*.svg` | `@phosphor-icons/core`, `assets/regular` | 2.1.1 | MIT, em `static/icons/LICENSE` |
 
 Para atualizar, troque o arquivo pelo da versão nova, confira o hash contra o pacote publicado
-e mude a versão nesta tabela. Os ícones entram no HTML pela função `icon()` do console, que
+antes de rodar o pre-commit e mude a versão nesta tabela. Os ícones entram no HTML pela função `icon()` do console, que
 acrescenta `class="icon"` e `aria-hidden`; um ícone novo é só mais um `.svg` nesta pasta.
