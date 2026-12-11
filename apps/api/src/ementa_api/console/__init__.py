@@ -672,7 +672,10 @@ def console_router(
         pending = await _pending(desk, run)
         if pending is not None:
             return RedirectResponse(f"{PREFIX}/approvals/{pending.id}", status_code=303)
-        return page(request, "run.html", _run_view(run))
+        context = _run_view(run)
+        if context["finished"]:  # the button goes to the decision, approved, edited or rejected
+            context["decided"] = await asyncio.to_thread(desk.last_decided, run.id)
+        return page(request, "run.html", context)
 
     @router.get("/runs/{run_id}/panel")
     async def run_panel(
@@ -818,13 +821,23 @@ def _run_view(run: Run) -> dict[str, Any]:
         (label, "feito" if n < current else state if n == current else "")
         for n, (_, label) in enumerate(STEPS)
     ]
+    following = _following(run)
     return {
         "run": run,
+        "heading": _heading(run, following),
         "steps": steps,
         "finished": run.status in (RunStatus.FINALIZED, RunStatus.REJECTED),
-        "following": _following(run),
+        "following": following,
         "trace_url": trace_url(run.id),
     }
+
+
+def _heading(run: Run, following: bool) -> str:
+    """While the run is under way the page says what the agent does; once it has finished or
+    failed, the page is the request the lawyer made."""
+    if run.agent == BRIEF_DRAFTING:
+        return "Preparando a peça" if following else "Pedido de peça"
+    return "Revisando o contrato" if following else "Pedido de revisão de contrato"
 
 
 def _brief_context(facts: str = "", template: str = "", form_key: str = "") -> dict[str, Any]:

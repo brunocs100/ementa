@@ -379,9 +379,12 @@ def test_the_pending_approval_of_a_run_is_its_open_one() -> None:
     d.decide(first, "reject", comment="Refaça.")
     second = d.pending(run_id)
     assert d.intake.pending_approval(run_id) == d.store.approval(second)
+    assert d.intake.last_decided(run_id) == d.store.approval(first)
     d.decide(second, "approve")
     assert d.intake.pending_approval(run_id) is None
+    assert d.intake.last_decided(run_id) == d.store.approval(second)
     assert d.intake.pending_approval("nenhuma") is None
+    assert d.intake.last_decided("nenhuma") is None
 
 
 def test_a_decision_is_taken_once_and_the_same_one_again_only_queues_the_resume() -> None:

@@ -1,9 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{% if run.agent == "brief_drafting" %}Preparando a peça{% else %}Revisando o contrato{% endif %}{% endblock %}
+{% block title %}{{ heading }}{% endblock %}
 {% block content %}
-<div class="cabeca estreita">
-  <h1>{% if run.agent == "brief_drafting" %}Preparando a peça{% else %}Revisando o contrato{% endif %}</h1>
-  <p class="sub">O rascunho abre aqui quando ficar pronto. Se sair desta tela, ele espera na caixa de aprovações.</p>
-</div>
 {% include "_run_steps.html" %}
 {% endblock %}

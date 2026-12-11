@@ -412,6 +412,10 @@ class DraftingIntake:
         """The approval the run waits on, if it is waiting for a lawyer."""
         return self.store.pending_approval(run_id)
 
+    def last_decided(self, run_id: str) -> Approval | None:
+        """The run's latest decision, once a lawyer has made one."""
+        return self.store.last_decided(run_id)
+
     def _requeue(self, run_id: str, job: Job) -> Run | None:
         """A job that failed for good goes back to the queue on a retry, and its run with it;
         the run as it is now, or None when nothing changed."""

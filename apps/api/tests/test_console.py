@@ -476,6 +476,7 @@ def test_a_brief_goes_from_the_form_to_an_approved_docx_in_the_console() -> None
         headers=HX,
     )
     docx = http.get(f"/console/approvals/{approval.id}/docx")
+    back = http.get(f"/console/runs/{run_id}")  # the browser's back button after deciding
 
     run = f.store.run(run_id)
     assert started.status_code == 303 and run is not None
@@ -506,6 +507,9 @@ def test_a_brief_goes_from_the_form_to_an_approved_docx_in_the_console() -> None
     assert (event.actor, event.details["action"]) == (ASSOCIADO.id, "edit")
     requests = [e.resource for e in f.events() if e.action == "http.request"]
     assert "POST /console/approvals/{approval_id}/decision" in requests
+    assert "<h1>Pedido de peça</h1>" in back.text
+    to_decision = f'<a class="botao" href="/console/approvals/{approval.id}">Ver a decisão</a>'
+    assert to_decision in back.text
 
     assert docx.status_code == 200
     assert docx.headers["content-disposition"] == (
@@ -612,6 +616,8 @@ def test_the_run_page_follows_the_run_and_opens_the_draft_when_it_is_ready() -> 
         (
             RunStatus.RUNNING,
             [
+                "<h1>Preparando a peça</h1>",
+                "O rascunho abre aqui quando ficar pronto.",
                 '<li class="feito">Na fila</li>',
                 '<li class="agora" aria-current="step">O agente prepara o rascunho</li>',
             ],
@@ -620,15 +626,26 @@ def test_the_run_page_follows_the_run_and_opens_the_draft_when_it_is_ready() -> 
         (
             RunStatus.FAILED,
             [
+                "<h1>Pedido de peça</h1>",
                 '<li class="feito">Na fila</li>',
                 '<li class="falhou">O agente prepara o rascunho</li>',
                 "A execução falhou",
-                "O documento não pôde ser lido.",
+                "O agente parou antes de entregar o rascunho.",
+                "Detalhe técnico: <code>ModelUnavailableError after 5 tries</code>",
+            ],
+            False,
+        ),
+        (
+            RunStatus.FINALIZED,
+            [
+                "<h1>Pedido de peça</h1>",
+                '<li class="feito">Rascunho pronto para a sua decisão</li>',
+                "Esta execução já terminou",
             ],
             False,
         ),
     ],
-    ids=["running", "failed"],
+    ids=["running", "failed", "finalized"],
 )
 def test_the_steps_show_where_the_run_is(
     status: RunStatus, steps: list[str], following: bool
@@ -637,7 +654,7 @@ def test_the_steps_show_where_the_run_is(
     http = f.browser(ASSOCIADO)
     f.queue.held = True
     run_id = start_brief(http)
-    f.store.update_run(run_id, status, error="O documento não pôde ser lido.")
+    f.store.update_run(run_id, status, error="ModelUnavailableError after 5 tries")
 
     page = http.get(f"/console/runs/{run_id}")
 
@@ -645,6 +662,7 @@ def test_the_steps_show_where_the_run_is(
     for step in steps:
         assert step in page.text
     assert ("hx-trigger" in page.text) is following
+    assert ("ficar pronto" in page.text) is following  # a finished run waits for nothing
 
 
 def test_a_contract_upload_starts_a_review_and_rules_only_goes_with_it() -> None:

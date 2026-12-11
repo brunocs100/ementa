@@ -300,6 +300,17 @@ a.marca:hover {
   font-size: 0.875rem;
 }
 
+.aviso .tecnico {
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.tecnico code,
+.erro code {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
 .erro,
 .nota {
   padding: 10px 12px;
