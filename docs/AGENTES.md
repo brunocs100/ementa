@@ -234,7 +234,7 @@ O que o `ementa-mcp` expõe a clientes externos (Copilot, Claude, agente SK). Ca
 | `calculate_deadline` | Prazo processual com premissas | Público | Ferramenta determinística | F1 |
 | `list_skills` | Nome e descrição das skills de runtime, sem as instruções | Público | `ementa_kit.skills` | F2 |
 | `load_skill` | Instruções completas de uma skill, pelo nome | Público | `ementa_kit.skills` | F2 |
-| `review_contract` | Análise de contrato, como tarefa longa | Restrito | `contract_review` | F4 |
+| `review_contract` | Prévia síncrona da análise de contrato: matriz de risco, redlines e relatório, sem gravar nada; `rules_only` roda só as regras, sem custo | Restrito | `contract_review` | F4 |
 | `lookup_case` | Metadados e movimentações recentes de um processo pelo número CNJ | Restrito; sigiloso negado | `DataJudClient` e `case_monitor` | F5 |
 | `check_conflict` | Verifica conflito de interesses para um nome ou documento | Restrito | `check_conflict_graph` e `check_conflict_sql` do `intake` | F5 |
 | `query_firm_analytics` | Pergunta de gestão em SQL guardado | Restrito | `firm_analytics` | F6 |
@@ -317,7 +317,7 @@ data: {"event":"done","thread_id":"7c2af06a-ef81-470c-b55a-5e2cad731fe9","messag
 
 **Objetivo.** Ler um contrato de consumo de serviços, apontar as cláusulas que o playbook do escritório condena, com o fundamento no CDC ou numa súmula do STJ do corpus, e propor a redação nova de cada uma.
 
-**Gatilho e canal.** A rota `POST /v1/contracts/{id}/review`, sobre um documento enviado em `POST /v1/documents`: o worker lê o arquivo de `firm.documents` e roda a revisão até a aprovação, que aparece em `GET /v1/approvals` (adaptador em `contract_review/runner.py`; o resultado da execução traz o texto final, a matriz e as redlines). Fora da API, `services.contract_review_agent().review(conteúdo, nome_do_arquivo)`. A caixa de aprovações do console e a ferramenta MCP `review_contract` entram no resto da F4.
+**Gatilho e canal.** A rota `POST /v1/contracts/{id}/review`, sobre um documento enviado em `POST /v1/documents`: o worker lê o arquivo de `firm.documents` e roda a revisão até a aprovação, que aparece em `GET /v1/approvals` (adaptador em `contract_review/runner.py`; o resultado da execução traz o texto final, a matriz e as redlines). Fora da API, `services.contract_review_agent().review(conteúdo, nome_do_arquivo)`. No MCP, a ferramenta `review_contract` recebe o texto do contrato (`.md` ou `.txt`) e devolve a matriz, as redlines e o relatório na mesma chamada. É síncrona e só de leitura: uma prévia. A execução roda num checkpointer em memória (`services.contract_review_preview()`), o thread é apagado depois de lido o relatório e nada entra na caixa de aprovações. Com `rules_only` só as regras do playbook rodam, sem modelo e sem custo. Para aprovar e exportar o DOCX, o contrato passa pelo console ou por `POST /v1/contracts/{id}/review`. A caixa de aprovações do console entra no resto da F4.
 
 **Padrão e por quê.** Map-reduce por cláusula. Cada cláusula vai a um `analyze_clause` próprio com `Send` do LangGraph, em paralelo e com contexto pequeno: o modelo nunca vê o contrato inteiro. Dentro do map, as regras do playbook rodam primeiro, por código; os critérios que pedem julgamento vão depois ao modelo `fast`. A redução junta os achados numa linha por cláusula e regra.
 
