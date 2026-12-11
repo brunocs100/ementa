@@ -45,7 +45,7 @@ class ContractReviewRun:
     ) -> dict[str, Any]:
         """The review takes no examples: the playbook is the firm's wording. A document that is
         gone or cannot be read fails the run here, before any model; another try would read the
-        same bytes."""
+        same bytes. `rules_only` in the request runs the playbook rules alone, with no model."""
         document_id = str(request["document_id"])
         document = self.documents.get(document_id)
         content = self.documents.content(document_id)
@@ -58,6 +58,7 @@ class ContractReviewRun:
                 media_type=document.media_type.value,
                 document_id=document.id,
                 requested_by=request.get("requested_by"),
+                rules_only=bool(request.get("rules_only", False)),
             )
         except DocumentRejectedError as error:
             raise DraftingRunError(f"The document cannot be reviewed: {error}") from error

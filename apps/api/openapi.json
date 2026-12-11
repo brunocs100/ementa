@@ -791,7 +791,7 @@
           "drafting"
         ],
         "summary": "Inicia a análise de um contrato enviado, com aprovação do advogado",
-        "description": "Inicia a análise pelo `contract_review` de um contrato enviado em `POST /v1/documents` e responde 202 com a execução e a tarefa. O documento tem de ser seu; o de outra pessoa responde 404, como um que não existe. O relatório entra na caixa de aprovações antes de sair. Só sócia e associado.",
+        "description": "Inicia a análise pelo `contract_review` de um contrato enviado em `POST /v1/documents` e responde 202 com a execução e a tarefa. O documento tem de ser seu; o de outra pessoa responde 404, como um que não existe. O relatório entra na caixa de aprovações antes de sair. Com `rules_only`, só as regras do playbook rodam: sem modelo e sem custo. Só sócia e associado.",
         "operationId": "review_contract_v1_contracts__document_id__review_post",
         "security": [
           {
@@ -831,6 +831,23 @@
             "description": "Chave do cliente para repetir o pedido sem criar outra execução"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReviewRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -2510,6 +2527,19 @@
           "reason"
         ],
         "title": "RemovedOut"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "rules_only": {
+            "type": "boolean",
+            "title": "Rules Only",
+            "description": "Só as regras do playbook, sem os critérios do modelo: sem chamada nem custo",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReviewRequest"
       },
       "RunAccepted": {
         "properties": {

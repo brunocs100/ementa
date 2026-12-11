@@ -141,6 +141,7 @@ def test_a_run_and_its_approval_round_trip(store: PgDraftingStore) -> None:
         store.open_approval(run_id, "interrupt-1", REQUEST, LAWYER) == opened
     )  # one per interrupt
     assert opened.request == REQUEST  # data class included
+    assert store.pending_approval(run_id) == opened
     assert store.approvals(ApprovalStatus.PENDING) == [opened]
     assert store.approvals(ApprovalStatus.PENDING, requested_by="u-outro") == []
 
@@ -154,6 +155,7 @@ def test_a_run_and_its_approval_round_trip(store: PgDraftingStore) -> None:
     )
     assert decided.decided_at is not None and decided.final_text == "Texto do advogado."
     assert store.decide(opened.id, decision(), "") is None  # decided once
+    assert store.pending_approval(run_id) is None
     assert store.last_decided(run_id) == decided
     queued = store.run(run_id)
     assert queued is not None and queued.status is RunStatus.QUEUED  # the resume is next
@@ -229,6 +231,7 @@ def test_ids_that_are_not_uuids_find_nothing(store: PgDraftingStore) -> None:
     assert store.approval("123.456.789-09") is None
     assert store.decide("x", decision(), None) is None
     assert store.last_decided("x") is None
+    assert store.pending_approval("x") is None
     assert store.approvals(ApprovalStatus.PENDING, after="x") == []
 
 

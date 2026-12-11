@@ -139,6 +139,18 @@ def test_a_contract_review_stops_for_the_lawyer_and_ends_with_the_decision() -> 
     assert result["matrix"][1]["rule"] == "foro-de-eleicao"
 
 
+def test_rules_only_goes_from_the_request_to_the_graph() -> None:
+    documents = Documents()
+    document_id = documents.add("academia.md", CONTRACT.encode(), MediaType.MARKDOWN)
+    run = ContractReviewRun(make_agent(), documents)
+
+    with_model = run.build_input({"document_id": document_id}, [])
+    rules_only = run.build_input({"document_id": document_id, "rules_only": True}, [])
+
+    assert (with_model["rules_only"], rules_only["rules_only"]) == (False, True)
+    assert rules_only["prompt"] is None  # no prompt: no model call
+
+
 def test_a_document_that_is_gone_fails_the_run_before_any_model() -> None:
     runner, store = start(Documents(), str(uuid.uuid4()))
 

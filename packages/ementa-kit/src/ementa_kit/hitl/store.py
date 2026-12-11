@@ -148,6 +148,10 @@ class DraftingStore(Protocol):
         """The latest decided approval of the run, which says how it ended."""
         ...
 
+    def pending_approval(self, thread_id: str) -> Approval | None:
+        """The approval of the run still waiting for a lawyer; a run has one at a time."""
+        ...
+
 
 def is_uuid(value: str) -> bool:
     try:
@@ -292,6 +296,15 @@ class MemoryDraftingStore:
             run = self.runs[approval.thread_id]
             self.runs[run.id] = replace(run, status=RunStatus.QUEUED, updated_at=now)
             return decided
+
+    def pending_approval(self, thread_id: str) -> Approval | None:
+        with self._lock:
+            pending = [
+                a
+                for a in self.approvals_by_id.values()
+                if a.thread_id == thread_id and a.status is ApprovalStatus.PENDING
+            ]
+        return pending[-1] if pending else None
 
     def last_decided(self, thread_id: str) -> Approval | None:
         with self._lock:
@@ -562,6 +575,20 @@ class PgDraftingStore:
                 (row["thread_id"],),
             )
         return _approval(row)
+
+    def pending_approval(self, thread_id: str) -> Approval | None:
+        if not is_uuid(thread_id):
+            return None
+        with self._connect() as conn:
+            row = conn.execute(
+                self._sql(
+                    f"select {_APPROVAL_COLUMNS} from {{schema}}.approvals "
+                    "where thread_id = %s and status = 'pending' "
+                    "order by created_at desc, id desc limit 1"
+                ),
+                (thread_id,),
+            ).fetchone()
+        return _approval(row) if row else None
 
     def last_decided(self, thread_id: str) -> Approval | None:
         if not is_uuid(thread_id):

@@ -51,7 +51,8 @@ REVIEW_DESCRIPTION = (
     "Inicia a análise pelo `contract_review` de um contrato enviado em `POST /v1/documents` "
     "e responde 202 com a execução e a tarefa. O documento tem de ser seu; o de outra pessoa "
     "responde 404, como um que não existe. O relatório entra na caixa de aprovações antes de "
-    "sair. Só sócia e associado."
+    "sair. Com `rules_only`, só as regras do playbook rodam: sem modelo e sem custo. Só sócia "
+    "e associado."
 )
 INBOX_DESCRIPTION = (
     "A caixa de aprovações, da mais antiga à mais nova: por padrão as pendentes. A sócia vê "
@@ -90,6 +91,8 @@ class Drafting(Protocol):
     ) -> list[Approval]: ...
 
     def run(self, run_id: str) -> Run | None: ...
+
+    def pending_approval(self, run_id: str) -> Approval | None: ...
 
 
 class DocumentLookup(Protocol):
@@ -130,6 +133,15 @@ class BriefRequest(BaseModel):
             "Modelo do escritório: `initial-petition-credit-listing` (negativação indevida) ou "
             "`initial-petition-product-defect` (vício do produto)"
         ),
+    )
+
+
+class ReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rules_only: bool = Field(
+        default=False,
+        description="Só as regras do playbook, sem os critérios do modelo: sem chamada nem custo",
     )
 
 
@@ -364,12 +376,15 @@ def drafting_router(
         document_id: UUID,
         response: Response,
         user: Annotated[User, Depends(authorized_user)],
+        body: ReviewRequest | None = None,
         idempotency_key: IdempotencyKey = None,
     ) -> RunAccepted | JSONResponse:
         document = await asyncio.to_thread(documents().get, str(document_id))
         if document is None or user.id not in document.acl:  # another's is not there either
             raise HTTPException(status_code=404, detail="No document with this id.")
-        request = {"document_id": document.id}
+        request: dict[str, Any] = {"document_id": document.id}
+        if body is not None and body.rules_only:
+            request["rules_only"] = True
         instance = "/v1/contracts/{document_id}/review"
         return await _start(
             drafting(), CONTRACT_REVIEW, request, user, idempotency_key, response, instance

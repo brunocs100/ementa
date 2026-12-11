@@ -473,6 +473,20 @@ def test_a_contract_review_runs_on_a_document_of_the_caller() -> None:
     assert "123.456.789-09" not in malformed.text
 
 
+def test_a_review_with_rules_only_keeps_it_in_the_run_request() -> None:
+    f = firm()
+    own = f.documents.add(ASSOCIADO)
+    http = f.client(ASSOCIADO)
+
+    started = http.post(f"/v1/contracts/{own}/review", json={"rules_only": True})
+    unknown = http.post(f"/v1/contracts/{own}/review", json={"rules_only": True, "model": "x"})
+
+    assert started.status_code == 202
+    run = f.store.run(started.json()["run_id"])
+    assert run is not None and run.input == {"document_id": own, "rules_only": True}
+    assert unknown.status_code == 422
+
+
 def test_an_agent_not_installed_is_503_and_nothing_is_stored() -> None:
     f = firm(agents=[])
 
