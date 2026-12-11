@@ -2,7 +2,7 @@
 
 As fases F0 a F10 da Ementa, cada uma com objetivo, entregas, tarefas, critérios de aceite, testes, competências cobertas, estimativa e riscos.
 
-**Status:** F0 a F3 prontas (Marcos 1 e 2); F4 a F10 planejadas · **Ver também:** [Resumo](RESUMO.md), [Arquitetura](ARQUITETURA.md), [Agentes](AGENTES.md), [Competências](COMPETENCIAS.md)
+**Status:** F0 a F4 prontas (Marcos 1 e 2, e a F4 do Marco 3, com a avaliação do agente completo nas cláusulas plantadas ainda por rodar); F5 a F10 planejadas · **Ver também:** [Resumo](RESUMO.md), [Arquitetura](ARQUITETURA.md), [Agentes](AGENTES.md), [Competências](COMPETENCIAS.md)
 
 ## Objetivo e critério de sucesso
 
@@ -236,14 +236,17 @@ flowchart LR
 
 **Tarefas:**
 
-- [ ] Playbook de contratos em YAML (regras determinísticas e critérios para o LLM)
-- [ ] 10 contratos fictícios com cláusulas plantadas e gabarito
-- [ ] `contract_review`: parse, segmentação, map por cláusula com `Send`, reduce em matriz de risco, redlines
-- [ ] `brief_drafting`: fatos, teses em paralelo, rascunho por template, crítico com rubrica, verificação de citações
-- [ ] `interrupt()` antes de finalizar; `POST /v1/approvals/{id}` com aprovar, rejeitar e editar
-- [ ] Console em FastAPI, Jinja2 e HTMX: caixa de aprovações, diff do rascunho, trace da execução
-- [ ] Exportação DOCX com aviso de rascunho
-- [ ] Rascunho aprovado e edição do advogado gravados como memória episódica
+- [x] Playbook de contratos em YAML (regras determinísticas e critérios para o LLM)
+- [x] 10 contratos fictícios com cláusulas plantadas e gabarito
+- [x] `contract_review`: parse, segmentação, map por cláusula com `Send`, reduce em matriz de risco, redlines
+- [x] Ferramenta MCP `review_contract`: prévia síncrona e só de leitura, com o modo só regras (`rules_only`)
+- [x] `brief_drafting`: fatos, teses em paralelo, rascunho por template, crítico com rubrica, verificação de citações
+- [x] `interrupt()` antes de finalizar; `POST /v1/approvals/{id}` com aprovar, rejeitar e editar
+- [x] Console em FastAPI, Jinja2 e HTMX: caixa de aprovações, diff do rascunho, trace da execução
+- [x] Exportação DOCX com aviso de rascunho
+- [x] Rascunho aprovado e edição do advogado gravados como memória episódica
+
+**Status:** pronta no código em 11/12/2026, no branch `feat/f4-hitl` (PR #8), sem nenhuma chamada paga à OpenAI: os testes usam modelos falsos. Conferido por teste: a peça para no `interrupt()`, aparece na caixa de aprovações, é editada e aprovada no console, a thread retoma com o texto do advogado e o DOCX sai com ele (o ponta a ponta do [ADR 0012](adr/0012-console-fastapi-htmx.md), um dos 29 testes de `apps/api/tests/test_console.py`); a edição do advogado aparece como exemplo na execução seguinte; o agente que termina sem pedir aprovação falha a execução. O console fica em `/console`: login, caixa de aprovações, a aprovação com as alterações do advogado marcadas palavra por palavra, os pedidos de peça e de revisão de contrato e o link para o trace no Grafana. Cada página vale por uma rota REST da matriz de permissões e chama o mesmo serviço da API. `POST /v1/contracts/{id}/review` aceita o corpo opcional `{"rules_only": true}`, como a ferramenta MCP `review_contract` aceita `rules_only`: só as regras do playbook, sem modelo e sem custo. Com `uv run pytest -m "not eval"`, 864 testes passam, 50 são pulados (os de integração, que pedem Postgres) e 1 fica fora da seleção (a avaliação paga); ruff, mypy strict e os 3 contratos do import-linter passam. Rodado também ao vivo, em 11/12/2026, na stack do Compose e sem chave da OpenAI: um contrato revisado só pelas regras, editado e aprovado no console, o DOCX com o nome de quem aprovou, o trace da API e do worker no Tempo e as ferramentas MCP por HTTP. A meta de F1 ≥ 0,8 nas cláusulas plantadas já é atingida só com as regras do playbook: 0,96 nos pares (cláusula, regra) e 0,84 nas cláusulas ([Avaliação](AVALIACAO.md#cláusulas-plantadas-f4)). **Pendente:** o agente completo, com os critérios no modelo `fast`, ainda não foi medido nas cláusulas plantadas. A rodada custa cerca de US$ 0,01 e fica para o autor rodar (`uv run pytest -m eval -k planted_clauses`). Decisões tomadas aqui: o console chama o serviço da API sem passar por HTTP, a sessão é o JWT da API num cookie e o progresso da execução é lido a cada 2 s, sem SSE ([ADR 0012](adr/0012-console-fastapi-htmx.md)); `review_contract` é síncrona, e não tarefa longa ([ADR 0007](adr/0007-mcp-como-padrao-de-integracao.md)); as redlines saem da redação do playbook, e não do modelo `reasoning` ([Agentes](AGENTES.md)).
 
 **Critérios de aceite:** F1 ≥ 0,8 na detecção das cláusulas plantadas; nenhuma peça é finalizada sem aprovação; a edição do advogado aparece como exemplo na execução seguinte; o fluxo de aprovação passa no teste ponta a ponta.
 

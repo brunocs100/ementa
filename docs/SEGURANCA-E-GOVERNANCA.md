@@ -29,6 +29,7 @@ STRIDE separa as ameaças em falsificação de identidade, adulteração, repúd
 | Componente | Ameaça principal | Categoria STRIDE | Mitigação |
 |---|---|---|---|
 | API (FastAPI) | Token roubado ou forjado | Spoofing | JWT curto, assinatura verificada, RBAC por rota (F3) |
+| Console no navegador | Sessão lida por script, pedido forjado por outro site, script vindo no rascunho | Spoofing, Elevation of privilege | Cookie httponly e SameSite=Strict, CSP sem script inline, HTML do rascunho escapado (F4) |
 | Servidor MCP | Cliente externo recebe dado de processo | Information disclosure | Classe de dado por ferramenta, pseudonimização, sigiloso negado (F2) |
 | Servidor MCP em HTTP | Chamada sem autenticação | Spoofing | JWT (F3), OAuth (F6) |
 | Base de conhecimento | Chunk de outro processo aparece na busca | Information disclosure | RLS no Postgres por `case_members` (F6) |
@@ -119,6 +120,18 @@ A API usa o fluxo OAuth2 de senha com JWT de curta duração. `POST /v1/auth/tok
 - A senha fica guardada em scrypt da biblioteca padrão (N = 2^14, r = 8, p = 5, um dos conjuntos recomendados pela OWASP), com sal de 16 bytes e comparação em tempo constante. O login de usuário inexistente também paga um scrypt, para o tempo de resposta não revelar quem tem conta.
 - A resposta do login vai com `Cache-Control: no-store`.
 
+### Console (F4)
+
+O console dos advogados ([ADR 0012](adr/0012-console-fastapi-htmx.md)) usa o mesmo login e o mesmo token. O formulário de `/console/login` confere a senha em `firm.users`, como `POST /v1/auth/token`, e guarda o JWT da API no cookie `ementa_session`:
+
+- `HttpOnly`, para script da página não ler o cookie, e `SameSite=Strict`, para uma página de outro site não fazer o navegador mandá-lo. Por isso não há token de CSRF; a CSP também só deixa formulário ir para a própria origem (`form-action 'self'`).
+- Só no caminho `/console`, com `Secure` em https ou com `EMENTA_ENV=prod`.
+- Dura `EMENTA_JWT_TTL_MINUTES` (15 minutos por padrão), como o token da API; vencida a sessão, a página volta ao login. O botão Sair apaga o cookie.
+
+Toda página do console vai com `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`, sem script nem estilo inline, e com `X-Frame-Options: DENY`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` e `Referrer-Policy: same-origin`. Os arquivos estáticos (HTMX, fontes e ícones, copiados sem alteração e listados em `apps/api/src/ementa_api/console/THIRD_PARTY.md`) ficam em cache por uma hora.
+
+O rascunho vem de um modelo e de um advogado. Ele vira HTML pelo markdown-it com o HTML cru escapado (`html: False`), e o resto da página passa pelo autoescape do Jinja. O HTMX roda com `allowEval: false` e `allowScriptTags: false`. Cada formulário que inicia uma execução leva uma chave que vira a `Idempotency-Key` dela, então o envio em dobro inicia uma execução só; os botões de decisão ficam desabilitados enquanto o pedido está no ar.
+
 ### Usuários de demonstração
 
 Pessoas fictícias, uma por papel. As senhas são públicas de propósito e servem só para a demo. `uv run ementa seed-users` grava os seis em `firm.users` e pode rodar de novo: atualiza e mantém os ids. Com `EMENTA_ENV=prod`, o comando se recusa a rodar.
@@ -158,12 +171,14 @@ O ABAC (controle por atributo) complementa a tabela com atributos do processo: �
 | `POST /v1/legal-research` | Sim | Sim | Sim | Sim | Sim | Sim |
 | `GET /v1/audit/events` | Sim | Não | Não | Não | Sim | Sim |
 | `POST /v1/briefs`, `POST /v1/contracts/{document_id}/review` | Sim | Sim | Não | Não | Não | Não |
-| `GET /v1/approvals`, `GET /v1/approvals/{approval_id}`, `POST /v1/approvals/{approval_id}` | Sim, todas | Sim, nas execuções que pediu | Não | Não | Não | Não |
+| `GET /v1/approvals`, `GET /v1/approvals/{approval_id}`, `GET /v1/approvals/{approval_id}/docx`, `POST /v1/approvals/{approval_id}` | Sim, todas | Sim, nas execuções que pediu | Não | Não | Não | Não |
 | Ferramentas de dado público: `legal_research`, `search_legal_corpus`, `answer_legal_question`, `get_statute_article`, `calculate_deadline`, `list_skills`, `load_skill` | Sim | Sim | Sim | Sim | Sim | Sim |
 
 `POST /v1/auth/token` é a única rota aberta. O associado ainda não lê a auditoria, porque "os seus" pede um filtro por autor que a rota não tem. Hoje toda ferramenta devolve dado público e serve a todos os papéis; a primeira ferramenta restrita entra com linha própria.
 
 "Aprovar peça ou relatório" vira duas regras. A matriz concede as rotas de redação e de aprovação à sócia e ao associado; dentro delas, `may_decide(papel, usuário, quem_pediu)` deixa a sócia ver e decidir qualquer execução e o associado só as que ele pediu. Para o associado, a aprovação de outra pessoa não existe: a caixa não a lista, e a leitura e a decisão respondem 404, como um id que não existe. Só quem pode aprovar inicia uma redação, então toda execução tem alguém que a decida: a do associado, ele e a sócia; a da sócia, ela. A tabela não diz se o estagiário redige para o orientador aprovar; até isso ser decidido, ele não inicia execução. A análise de contrato roda só sobre um documento que o usuário enviou (está no `acl` dele); o de outra pessoa responde 404.
+
+O console segue a mesma matriz e não tem regra própria. Cada página vale por uma rota REST (`can_call_route`) e chama o mesmo serviço e o mesmo `may_decide` da API: a sócia vê a caixa de aprovações do escritório inteiro, o associado só a das execuções que pediu, e estagiário, controladoria, DPO e TI recebem, em toda tela do console, uma página dizendo que ela não é do papel deles (403).
 
 ## RLS no Postgres
 
@@ -312,6 +327,7 @@ CREATE TABLE audit.events (
 - A cadeia genérica fica no kit (`ementa_kit.audit`: `AuditEvent`, `PgAuditLog`, `verify_chain`). A ligação com o escritório fica em `ementa.services.audit_log()`, na API e na CLI.
 - A API grava um evento por pedido a `/v1`, depois da resposta: quem chamou (o id do token), a rota pelo modelo do caminho, o status e a duração. Nunca o corpo, a query string ou os valores do caminho, que podem ter dado pessoal. Pedido negado, inválido ou com erro também entra. Resposta em streaming entra quando termina. Falha ao gravar vai para o log e não derruba o pedido.
 - Cada decisão de aprovação é um evento próprio (F4), além do evento do pedido HTTP: ação `approval.decide`, `actor` quem decidiu, `resource` o agente, a classe de dado da aprovação e, em `details`, `approval_id`, `run_id`, `kind`, `action` e `requested_by`. Nunca o texto editado nem o comentário. A mesma decisão mandada de novo não gera outro evento. Falha ao gravar vai para o log e a decisão fica de pé: ela já está em `ai.approvals`, com quem e quando.
+- O console (F4) entra na mesma trilha que a `/v1`: um evento por página ou ação, com o id do usuário da sessão e a rota pelo modelo do caminho (`POST /console/approvals/{approval_id}/decision`, por exemplo); no login, o evento já leva quem entrou. Ficam de fora os arquivos estáticos e o `GET /console/runs/{run_id}/panel`, que a página pede a cada 2 s enquanto a execução anda e que mostra só o estado dela. A decisão tomada no console gera o mesmo `approval.decide`.
 - `GET /v1/audit/events` lista os eventos do mais novo ao mais antigo, com paginação por cursor, para sócia, DPO e TI.
 - `uv run ementa audit verify` percorre a cadeia, refaz cada hash e aponta o primeiro elo quebrado, saindo com código 1. O job diário que roda esse comando e alerta na quebra fica para a operação (F7).
 

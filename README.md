@@ -5,7 +5,7 @@ Plataforma de agentes de IA para escritórios de advocacia. Faz pesquisa jurídi
 [![CI](https://github.com/brunocs100/ementa/actions/workflows/ci.yml/badge.svg)](https://github.com/brunocs100/ementa/actions/workflows/ci.yml) ![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB) ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green) ![Status](https://img.shields.io/badge/status-em%20constru%C3%A7%C3%A3o-orange)
 
 > [!IMPORTANT]
-> Projeto em construção. O código entra por fases: a F0 (fundação) e a F1 (pesquisa no CDC com citação verificada e cálculo de prazo, pelo MCP) fecham o Marco 1. A F2 (LGPD, CPC e súmulas no corpus, rerank, dados pessoais pseudonimizados, skills, API REST, MCP em HTTP e avaliação no CI) e a F3 (login com papéis, auditoria encadeada, memória com esquecimento, assistente com chat em SSE, orçamento e fila) também estão prontas e fecham o Marco 2; a próxima é a F4. Os dados de clientes são fictícios e nada aqui é aconselhamento jurídico.
+> Projeto em construção. O código entra por fases: a F0 (fundação) e a F1 (pesquisa no CDC com citação verificada e cálculo de prazo, pelo MCP) fecham o Marco 1. A F2 (LGPD, CPC e súmulas no corpus, rerank, dados pessoais pseudonimizados, skills, API REST, MCP em HTTP e avaliação no CI) e a F3 (login com papéis, auditoria encadeada, memória com esquecimento, assistente com chat em SSE, orçamento e fila) também estão prontas e fecham o Marco 2. A F4 (revisão de contrato e redação de peça com aprovação do advogado, pela API e pelo console dos advogados) também está pronta; a próxima é a F5. Os dados de clientes são fictícios e nada aqui é aconselhamento jurídico.
 
 ## O que é
 
@@ -87,19 +87,22 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e nos [ADRs](docs/adr/REA
 
 ## Stack
 
+O que tem uma fase entre parênteses ainda não está no código e entra nessa fase; o resto já está.
+
 | Camada | Tecnologia | Por quê |
 |---|---|---|
 | Linguagem | Python 3.12, uv workspace | Ecossistema de IA; monorepo com kit e domínio separados |
 | Orquestração | LangGraph, LangChain 1.x | Grafo explícito, checkpoint, humano no circuito, map-reduce |
-| Modelos | OpenAI (GPT-6.1 Terra, GPT-6 Luna, GPT-6.1 Sol), Ollama | Papéis por custo e risco; o sigiloso fica local |
-| Conhecimento | Postgres 17 com pgvector e busca textual, Neo4j | Busca híbrida com RLS; grafo de citações e de conflito |
-| Integração | MCP (spec 2026-07-28), FastAPI, DataJud | Clientes de IA falam MCP; REST para o resto |
-| Segurança | Presidio, sqlglot, RLS, promptfoo | PII brasileira, SQL guardado, barreiras éticas, red team |
+| Modelos | OpenAI (GPT-6.1 Terra, GPT-6 Luna, GPT-6.1 Sol), Ollama (F6) | Papéis por custo e risco; o sigiloso fica local |
+| Conhecimento | Postgres 17 com pgvector e busca textual, Neo4j (F5) | Busca híbrida com RLS; grafo de citações e de conflito |
+| Integração | MCP (spec 2026-07-28), FastAPI, DataJud (F5) | Clientes de IA falam MCP; REST para o resto |
+| Console | Jinja2 e HTMX, sem build de JavaScript | Aprovação humana renderizada no servidor, na mesma stack e nos mesmos testes da API |
+| Segurança | Presidio, sqlglot (F6), RLS (F6), promptfoo (F6) | PII brasileira, SQL guardado, barreiras éticas, red team |
 | Observabilidade | OpenTelemetry GenAI, Grafana LGTM, structlog | Trace de agente, ferramenta e custo |
-| Qualidade | pytest, Hypothesis, testcontainers, ruff, mypy, import-linter | Testes por propriedade, integração real, arquitetura conferida |
-| ML | QLoRA (Colab ou Kaggle), Ollama, MLflow | Triagem local e barata, com registro e cascata |
-| Microsoft | Semantic Kernel, Microsoft Agent Framework | Agente LGPD consumindo o MCP |
-| Entrega | GitHub Actions, GHCR, MkDocs | CI, avaliação, segurança, release e site de docs |
+| Qualidade | pytest, Hypothesis, Postgres e Redis de serviço no CI, ruff, mypy, import-linter | Testes por propriedade, integração real, arquitetura conferida |
+| ML | QLoRA no Colab ou no Kaggle (F9), Ollama (F9), MLflow (F9) | Triagem local e barata, com registro e cascata |
+| Microsoft | Semantic Kernel (F8), Microsoft Agent Framework (F8) | Agente LGPD consumindo o MCP |
+| Entrega | GitHub Actions, GHCR (F10), MkDocs (F10) | CI, avaliação, segurança, release e site de docs |
 
 ## Roadmap
 
@@ -108,7 +111,7 @@ Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md) e nos [ADRs](docs/adr/REA
 | 0 | — | Plano, arquitetura e decisões | 14/11/2026 | Pronto |
 | 1 | F0, F1 | Pesquisa no CDC com citação verificada e cálculo de prazo, pelo MCP no VS Code, com traces | 19/11/2026 | Pronto |
 | 2 | F2, F3 | PII pseudonimizada, skills, API, memória e supervisor | 04/12/2026 | Pronto |
-| 3 | F4 a F6 | Contratos e peças com aprovação humana, DataJud, grafo e governança completa | 15/01/2027 | Planejado |
+| 3 | F4 a F6 | Contratos e peças com aprovação humana, DataJud, grafo e governança completa | 15/01/2027 | Em andamento (F4 pronta) |
 | 4 | F7 a F10 | Operação, Semantic Kernel, Copilot, fine-tuning, MLOps e kit publicado | 19/02/2027 | Planejado |
 
 As fases, tarefas e critérios de aceite estão em [docs/PLANO.md](docs/PLANO.md).
@@ -142,11 +145,15 @@ docker compose --profile core --profile obs up -d
 uv run ementa ingest all --reset
 uv run ementa ask "Comprei pela internet e me arrependi. Tenho quanto tempo para desistir?"
 uv run ementa smoke --file evals/legal_research.jsonl --retrieval-only
-uv run ementa-api                     # REST em http://127.0.0.1:8000/docs
+uv run ementa seed-users              # usuários fictícios do login (senhas na doc de segurança)
+uv run ementa-worker                  # noutro terminal: move as peças e as revisões de contrato
+uv run ementa-api                     # REST em http://127.0.0.1:8000/docs, console em /console
 uv run pytest -m "not eval"
 ```
 
 No VS Code, o `.vscode/mcp.json` aponta para o servidor `ementa` via stdio; `uv run ementa-mcp --http` serve o mesmo MCP em Streamable HTTP. O Grafana fica em `http://localhost:3000`.
+
+O console dos advogados ([ADR 0012](docs/adr/0012-console-fastapi-htmx.md)) fica em `http://127.0.0.1:8000/console`, com o `ementa-worker` rodando. Entre como `associado` ou `socia`; a senha é o usuário seguido de `-demo`. Em "Revisar contrato", um contrato de `data/firm/contracts` enviado com "Só as regras do playbook" marcada roda sem modelo e sem custo. O passo a passo está no [roteiro de demo](docs/ROTEIRO-DEMO.md#console-dos-advogados-f4).
 
 ## Licença e avisos
 

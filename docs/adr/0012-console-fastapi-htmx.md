@@ -58,6 +58,20 @@ O projeto é em Python, mantido por uma pessoa. Uma segunda stack (Node, bundler
 - FastAPI, templates: <https://fastapi.tiangolo.com/advanced/templates/>
 - HTMX: <https://htmx.org/docs/>
 
+## Implementação (2026-12-11)
+
+O console entrou na F4 em `apps/api/src/ementa_api/console/`, montado pelo app da API sob `/console` (`install_console`). Tem login, a caixa de aprovações (abas Pendentes, Aprovadas, Editadas e Rejeitadas, 25 por vez, com "Carregar mais"), a página da aprovação, "Nova peça", com a página que acompanha a execução, e "Revisar contrato". A aprovação e a execução levam ao trace no Grafana: o Tempo com a consulta `{ span.gen_ai.conversation.id = "<id da execução>" }`, a partir de `EMENTA_GRAFANA_URL`. Não há build de JavaScript: o HTMX 2.0.11, as fontes IBM Plex e os ícones Phosphor estão copiados sem alteração, com versão e licença em `THIRD_PARTY.md`, na mesma pasta. O ponta a ponta de "Como validar" está em `apps/api/tests/test_console.py`, com os outros testes do console, e confere também o DOCX com o texto do advogado.
+
+O que mudou, ou ficou definido, em relação ao texto acima:
+
+- **O console não chama a API REST por HTTP.** Cada página vale por uma rota da matriz de permissões (`can_call_route`) e chama o que essa rota chama: o mesmo serviço de redação, o mesmo `may_decide` e a mesma decisão, com o mesmo evento de auditoria. O fluxo de HITL continua um só.
+- **A sessão é o JWT da própria API** num cookie httponly e SameSite=Strict, só no caminho `/console`, que dura `EMENTA_JWT_TTL_MINUTES`. Não há token de CSRF: o SameSite=Strict e a CSP (`form-action 'self'`) fazem esse papel. Cabeçalhos e escape estão em [Segurança e governança](../SEGURANCA-E-GOVERNANCA.md#console-f4).
+- **O progresso não vem por SSE.** A execução anda no worker; a página pede o estado dela a cada 2 s e abre o rascunho quando a execução para na aprovação.
+- **As alterações saem do rascunho e do texto final**, comparados palavra por palavra, e não do diff unificado que `ai.approvals` guarda. A tela mostra o texto final inteiro, como o controle de alterações de um editor de texto: o que saiu, riscado; o que entrou, sublinhado.
+- **A edição é do texto inteiro**, numa caixa de texto, e não de um trecho.
+- **Quem não redige não vê o rascunho.** Estagiário, controladoria, DPO e TI recebem, em toda tela, uma página dizendo que ela não é do papel deles, e a decisão responde 403. O teste de permissão confere isso no lugar do botão escondido.
+- **A triagem e a auditoria ficaram fora do console.** A triagem chega na F5; a auditoria continua em `GET /v1/audit/events`.
+
 ---
 
 [Índice de ADRs](README.md)
