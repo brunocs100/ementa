@@ -1,0 +1,16 @@
+<article id="folha" class="folha{% if approval.status == 'pending' %} minuta{% endif %}" aria-label="{% if changes %}Texto final com as alterações{% else %}Texto{% endif %}">
+  {% if approval.status == "pending" %}<p class="carimbo">Minuta</p>{% endif %}
+  {% if changes %}
+  <p class="folha-nota">Texto final com as alterações da revisão: o que saiu está riscado, o que entrou está sublinhado.</p>
+  <div class="texto redline">
+    {%- for passage in changes %}
+    {% if passage.pieces %}<p class="mudou">{% for piece in passage.pieces %}{% if piece.kind == "removed" %}<del>{{ piece.text }}</del>{% elif piece.kind == "added" %}<ins>{{ piece.text }}</ins>{% else %}{{ piece.text }}{% endif %}{% endfor %}</p>{% else %}{{ passage.text | markdown }}{% endif %}
+    {%- endfor %}
+  </div>
+  {% elif approval.status == "rejected" %}
+  <p class="folha-nota">Rejeitada: nada foi publicado. Abaixo, o rascunho como chegou.</p>
+  <div class="texto">{{ approval.request.draft | markdown }}</div>
+  {% else %}
+  <div class="texto">{{ (approval.final_text or approval.request.draft) | markdown }}</div>
+  {% endif %}
+</article>

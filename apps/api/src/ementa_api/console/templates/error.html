@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="cabeca estreita">
+  <h1>{{ title }}</h1>
+  <p class="sub">{{ detail }}</p>
+  {% if nav.inbox %}<p><a class="botao" href="/console/approvals">Abrir a caixa de aprovações</a></p>{% endif %}
+</div>
+{% endblock %}

@@ -1,8 +1,8 @@
 # Roteiro da demo
 
-Como mostrar a Ementa em entrevista: preparação, demo de 5 minutos do Marco 1, demo de 15 minutos dos marcos seguintes, perguntas prováveis e plano B.
+Como mostrar a Ementa em entrevista: preparação, demo de 5 minutos do Marco 1, demo de 15 minutos dos marcos seguintes, o console dos advogados (F4), perguntas prováveis e plano B.
 
-**Status:** Documentado (a demo de 5 minutos roda a partir do Marco 1) · **Ver também:** [Resumo](RESUMO.md), [Matriz de competências](COMPETENCIAS.md), [Agentes](AGENTES.md)
+**Status:** Documentado (a demo de 5 minutos roda a partir do Marco 1; a do console, a partir da F4) · **Ver também:** [Resumo](RESUMO.md), [Matriz de competências](COMPETENCIAS.md), [Agentes](AGENTES.md)
 
 > [!IMPORTANT]
 > A demo é ao vivo, com tela compartilhada, e usa só dados fictícios e corpus público. O plano B é uma gravação. Os comandos abaixo ficam disponíveis no Marco 1.
@@ -84,6 +84,60 @@ Começa pelos 5 passos acima e acrescenta estes, conforme o marco já entregue.
 | Sigilo para o modelo local | 3 | Pergunta sobre um processo marcado como segredo de justiça | O trace mostra `ementa.policy.route = local` e a chamada indo para o Ollama | "A política decide a rota antes da chamada; sigiloso não sai da máquina" |
 | Avaliação no PR | 2 | Abrir um PR que muda o prompt da pesquisa | O `evals.yml` comenta a tabela de recall, citação e custo contra o `main` | "Mudou prompt, roda a régua; regressão bloqueia o merge" |
 
+O console da F4 tem roteiro próprio, logo abaixo. A revisão de contrato só com as regras do playbook não chama modelo e não gasta.
+
+## Console dos advogados (F4)
+
+Os usuários são as pessoas fictícias da [doc de segurança](SEGURANCA-E-GOVERNANCA.md#usuários-de-demonstração). A peça chama o modelo; a revisão de contrato só com as regras do playbook, não.
+
+Preparação:
+
+1. Subir banco, fila e observabilidade:
+
+   ```powershell
+   docker compose --profile core --profile obs up -d
+   ```
+
+2. Gravar os usuários fictícios (`socia`, `associado`, `estagiario`, `controladoria`, `dpo` e `ti`; a senha é o usuário seguido de `-demo`, como `associado-demo`):
+
+   ```powershell
+   uv run ementa seed-users
+   ```
+
+3. Subir, cada um no seu terminal, o worker, que move as execuções, e a API, que serve o console:
+
+   ```powershell
+   uv run ementa-worker
+   uv run ementa-api
+   ```
+
+4. Abrir `http://127.0.0.1:8000/console`.
+5. Fazer uma revisão de aquecimento: na primeira vez, o worker baixa o modelo de embeddings local (cerca de 2 GB), que indexa o contrato enviado, e o primeiro envio demora. Depois, um contrato leva poucos segundos.
+
+### 1. Revisão de contrato sem custo
+
+- **Fazer:** entrar como `associado` (senha `associado-demo`), abrir "Revisar contrato" e enviar um contrato de `data/firm/contracts`, como o `academia-01.md`, com "Só as regras do playbook" marcada (ela já vem marcada).
+- **Aparece:** a página da execução, com os passos "Na fila", "O agente prepara o rascunho" e "Rascunho pronto para a sua decisão", atualizada a cada 2 s. Quando o agente para na aprovação, o relatório abre sozinho numa folha com o carimbo "Minuta": matriz de risco, redlines e o texto de cada fundamento.
+- **Dizer:** "Só as regras do playbook: nenhuma chamada a modelo, nenhum custo. O console não tem regra própria: cada tela vale por uma rota da matriz de permissões e chama o mesmo serviço da API."
+
+### 2. Editar, aprovar e baixar o DOCX
+
+- **Fazer:** "Editar o texto", mudar uma frase do relatório, deixar uma nota e clicar em "Aprovar com esta edição". Depois, "Baixar o DOCX aprovado".
+- **Aparece:** sem recarregar a página, o selo "Aprovada com edição" e o texto final inteiro, com o que saiu riscado e o que entrou sublinhado, palavra por palavra. O DOCX traz o texto editado e, no cabeçalho, "Aprovado por Rafael Moreira", com data e hora, no lugar do aviso de rascunho.
+- **Dizer:** "Nada sai sem decisão, e a decisão é definitiva: entra na trilha de auditoria com quem decidiu. A execução retoma no worker com o texto do advogado."
+
+### 3. O trace no Grafana
+
+- **Fazer:** no quadro "Execução", ao lado do texto, clicar em "Ver o trace no Grafana".
+- **Aparece:** o Explore do Grafana no Tempo, já com a consulta `{ span.gen_ai.conversation.id = "<id da execução>" }`, listando os traces da execução: o envio do contrato e a decisão. No do envio estão a API e o worker no mesmo trace: a indexação do arquivo (`process ingest_document`, com os embeddings), o `invoke_agent contract_review`, o `execute_tool parse_document`, um `execute_tool check_playbook_rule` por cláusula e o `guardrail citation_verifier`. Nenhum span `chat`, porque o modelo não foi chamado.
+- **Dizer:** "O id da execução é o da thread do LangGraph e vai no span do agente; o console abre o Tempo direto nessa execução."
+
+### 4. A caixa do escritório
+
+- **Fazer:** clicar em "Sair", entrar como `socia` (senha `socia-demo`) e abrir a aba "Editadas" da caixa de aprovações. Se der tempo, entrar também como `estagiario`.
+- **Aparece:** "Os rascunhos de todo o escritório", com o relatório que o associado aprovou e o nome de quem pediu. Para o estagiário, toda tela do console diz que ela não é do papel dele.
+- **Dizer:** "A permissão é a mesma da API: a sócia vê e decide qualquer execução; o associado, só as que pediu."
+
 ## Perguntas prováveis
 
 | Pergunta | Resposta curta | Onde está |
@@ -118,7 +172,7 @@ O que evitar:
 
 - **Gravação:** gravar a demo de 5 minutos assim que o Marco 1 fechar e guardar o link junto do README.
 - **Prints:** salvar em `docs/assets/` a resposta com citação verificada, a saída do prazo, a citação removida e o trace no Grafana.
-- **API da OpenAI fora do ar ou orçamento estourado:** `calculate_deadline` e `search_legal_corpus` funcionam sem LLM. Mostrar o prazo, a busca devolvendo o `cdc:art49` e um trace já gravado.
+- **API da OpenAI fora do ar ou orçamento estourado:** `calculate_deadline` e `search_legal_corpus` funcionam sem LLM. Mostrar o prazo, a busca devolvendo o `cdc:art49` e um trace já gravado. No console, a revisão de contrato só com as regras do playbook também não usa o modelo.
 - **Docker com problema:** mostrar os prints, o CI no GitHub e os docs; a arquitetura se explica pelos diagramas.
 - **Copilot sem cota no plano Free:** usar o Claude Desktop ou o MCP Inspector apontando para o mesmo `ementa-mcp` (conferir limites do plano Free na F1).
 

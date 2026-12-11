@@ -1,0 +1,12 @@
+{% if run %}
+<section class="bloco execucao" id="execucao"{% if following %} hx-get="/console/runs/{{ run.id }}/panel" hx-trigger="{{ poll }}" hx-swap="outerHTML"{% endif %}>
+  <h2>Execução</h2>
+  <p class="estado {{ run.status }}">{{ run_labels[run.status] }}</p>
+  {% if run.error %}<p class="erro">Detalhe técnico: <code>{{ run.error }}</code></p>{% endif %}
+  <dl class="dados">
+    <dt>Começou</dt><dd>{{ run.created_at | when }}</dd>
+    {% if run.finished_at %}<dt>Terminou</dt><dd>{{ run.finished_at | when }}</dd>{% endif %}
+  </dl>
+  <a class="externo" href="{{ trace_url }}" target="_blank" rel="noopener noreferrer">{{ icon("arrow-square-out") }}Ver o trace no Grafana</a>
+</section>
+{% endif %}

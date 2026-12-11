@@ -13,9 +13,12 @@ from opentelemetry.trace import Span
 from pydantic import BaseModel, Field
 
 from ementa import services
+from ementa.agents.contract_review import ContractReviewAgent
 from ementa.agents.legal_research import ResearchAnswer
-from ementa.tools import deadlines, research, skills, statutes
+from ementa.documents import DocumentRejectedError
+from ementa.tools import contracts, deadlines, research, skills, statutes
 from ementa_kit.config import get_settings
+from ementa_kit.llm import BudgetExceededError, ModelUnavailableError
 from ementa_kit.policy import DataClass
 from ementa_kit.rag import Hit
 from ementa_kit.skills import MAX_NAME, NAME_PATTERN, SkillLibrary, UnknownSkillError
@@ -34,6 +37,17 @@ INSTRUCTIONS = (
 )
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+
+REJECTED = {
+    "empty": "o texto não tem cláusulas numeradas para revisar",
+    "too_large": "o texto passa do tamanho aceito",
+    "unsupported": "o nome do arquivo precisa terminar em .md ou .txt",
+    "unreadable": "o texto não pôde ser lido",
+    "missing": "faltou o texto do contrato",
+}
+RULES_ONLY_HINT = (
+    "Rode de novo com rules_only=true: só as regras do playbook, sem modelo e sem custo."
+)
 
 tracer = get_tracer(__name__)
 
@@ -77,6 +91,7 @@ def build_server(
     knowledge: Callable[[], Searcher] = services.knowledge_base,
     agent: Callable[[], Answerer] = services.private_legal_research,
     skill_library: Callable[[], SkillLibrary] = services.skill_library,
+    contract_reviewer: Callable[[], ContractReviewAgent] = services.contract_review_preview,
     policy: OutputPolicy | None = None,
 ) -> MCPServer:
     """The dependencies are built on first call, so listing tools needs no database.
@@ -213,6 +228,55 @@ def build_server(
                 ) from None
             output = skills.LoadSkillOutput.from_skill(skill)
             return release("load_skill", skills.DATA_CLASS, output, ctx)
+
+    @server.tool(
+        name="review_contract",
+        title="Revisar contrato com o playbook (prévia)",
+        description=contracts.DESCRIPTION,
+        annotations=READ_ONLY,
+    )
+    def review_contract(
+        content: Annotated[
+            str,
+            Field(
+                min_length=contracts.MIN_CONTENT,
+                max_length=contracts.MAX_CONTENT,
+                description="Texto do contrato, em Markdown ou texto simples",
+            ),
+        ],
+        ctx: Ctx,
+        filename: Annotated[
+            str,
+            Field(
+                max_length=contracts.MAX_FILENAME,
+                pattern=contracts.FILENAME_PATTERN,
+                description="Nome do arquivo, terminado em .md ou .txt",
+            ),
+        ] = "contrato.md",
+        rules_only: Annotated[
+            bool, Field(description="Só as regras do playbook, sem modelo e sem custo")
+        ] = False,
+    ) -> contracts.ReviewContractOutput:
+        request = contracts.ReviewContractInput(
+            content=content, filename=filename, rules_only=rules_only
+        )
+        with _tool_span("review_contract", contracts.DATA_CLASS.value) as span:
+            span.set_attribute("ementa.contract.rules_only", request.rules_only)
+            try:
+                output = contracts.review_contract(contract_reviewer(), request)
+            except DocumentRejectedError as exc:
+                reason = REJECTED.get(exc.reason, "o texto foi recusado")
+                raise ToolError(f"Contrato recusado: {reason}.") from None
+            except ModelUnavailableError:
+                raise ToolError(
+                    f"O modelo de linguagem não está configurado neste servidor. {RULES_ONLY_HINT}"
+                ) from None
+            except BudgetExceededError as exc:
+                raise ToolError(
+                    "O teto de gasto com modelo foi atingido; as chamadas voltam em "
+                    f"{exc.resets_at:%d/%m/%Y %H:%M} UTC. {RULES_ONLY_HINT}"
+                ) from None
+            return release("review_contract", contracts.DATA_CLASS, output, ctx)
 
     return server
 

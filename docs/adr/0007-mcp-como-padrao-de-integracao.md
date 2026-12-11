@@ -70,6 +70,16 @@ Há um risco que muda o desenho. O cliente MCP de terceiro manda o que a ferrame
 - SDK oficial de MCP em Python: <https://github.com/modelcontextprotocol/python-sdk>
 - MCP no VS Code: <https://code.visualstudio.com/docs/copilot/chat/mcp-servers> (conferir o caminho na F1)
 
+## Nota de 2026-12-11: `review_contract` síncrona na F4
+
+A implementação da F4 fez `review_contract` síncrona, e não tarefa longa. Os motivos:
+
+- a revisão de um contrato leva segundos: as regras rodam por código e cada cláusula vai ao modelo em paralelo;
+- os clientes-alvo ainda não suportam bem as tarefas do MCP, e uma chamada comum funciona em todos;
+- a aprovação continua no console e na API (`POST /v1/contracts/{id}/review`). A ferramenta é só uma prévia de leitura: não grava a execução nem abre item na caixa de aprovações.
+
+Com isso, o risco de depender do suporte do cliente a tarefas deixa de existir para esta ferramenta.
+
 ---
 
 [Índice de ADRs](README.md)

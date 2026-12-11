@@ -1,0 +1,15 @@
+<form id="folha" class="folha editor" hx-post="/console/approvals/{{ approval.id }}/decision" hx-target="#aprovacao" hx-swap="outerHTML" hx-disabled-elt="find button">
+  <input type="hidden" name="action" value="edit">
+  <div class="campo">
+    <label for="texto">Texto que segue adiante</label>
+    <textarea id="texto" name="text" rows="26" required maxlength="200000">{{ approval.request.draft }}</textarea>
+  </div>
+  <div class="campo">
+    <label for="nota-edicao">Nota para o registro</label>
+    <input id="nota-edicao" name="comment" maxlength="4000">
+  </div>
+  <div class="editor-acoes">
+    <button class="botao primario" type="submit">{{ icon("check") }}Aprovar com esta edição</button>
+    <button class="botao discreto" type="button" hx-get="/console/approvals/{{ approval.id }}/sheet" hx-target="#folha" hx-swap="outerHTML">Cancelar</button>
+  </div>
+</form>

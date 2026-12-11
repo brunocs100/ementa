@@ -23,7 +23,7 @@ A matriz é honesta: o status reflete o que existe hoje no repositório, não o 
 | IA generativa, LLMs, engenharia de prompt e de contexto | Prompts versionados (id, versão, changelog); montador de contexto `ementa_kit.context` com orçamento por seção; histórico só de acréscimo | F1, F2, F3 | Trace com o tamanho de cada seção do contexto; teste do prefixo no CI | Em andamento |
 | RAG, embeddings, bases vetoriais, function calling e memória de agentes | `legal_research`; embeddings locais; pgvector + FTS + RRF; Structured Outputs e function calling `strict`; checkpointer e store do LangGraph | F1, F2, F3 | Demo passo 1 (resposta com `cdc:art49` verificado); demo passo 2 (`calculate_deadline`) | Em andamento |
 | Desenvolvimento e sustentação de agentes de IA em ambiente produtivo | Docker Compose por perfis, timeouts, retries, fallback, orçamento com parada automática, SLOs por rota, runbooks, auditoria | F3, F7 | Dashboard de custo e erro; alerta de orçamento; runbook de incidente em [Segurança e governança](SEGURANCA-E-GOVERNANCA.md); runbooks de operação na F7 | Documentado |
-| Arquiteturas multiagentes, MCP e skills customizadas | `assistant` (supervisor), `contract_review` (map-reduce), `brief_drafting` (plan-and-execute com crítico); `ementa-mcp` (spec 2026-07-28); skills em `skills/` e `.github/skills/` | F1, F2, F3, F4 | Copilot chamando o `ementa-mcp`; grafo do `brief_drafting` parado na aprovação | Em andamento |
+| Arquiteturas multiagentes, MCP e skills customizadas | `assistant` (supervisor), `contract_review` (map-reduce), `brief_drafting` (plan-and-execute com crítico); `ementa-mcp` (spec 2026-07-28); skills em `skills/` e `.github/skills/` | F1, F2, F3, F4 | Copilot chamando o `ementa-mcp`; grafo do `brief_drafting` parado na aprovação; edição e aprovação no console (`/console`) | Em andamento |
 | Governança e segurança para IA (guardrails e uso corporativo do GitHub Copilot) | Pipeline de guardrails, verificador de citações, pseudonimização, roteamento por sigilo, RLS, red team; playbook de Copilot corporativo | F1, F2, F6, F8 | Demo passo 3 (citação inventada removida); [Segurança e governança](SEGURANCA-E-GOVERNANCA.md); [Copilot corporativo](COPILOT-CORPORATIVO.md) | Em andamento |
 | Bancos relacionais, SQL e manipulação de dados | Postgres com schemas `firm`, `knowledge`, `ai`, `audit`; RLS; FTS em português; views `analytics` com CTEs e funções de janela; `firm_analytics` com sqlglot | F1, F3, F6 | Consulta híbrida em SQL; teste de RLS (advogado A não vê o processo B) | Em andamento |
 
@@ -70,7 +70,12 @@ O que passa de "Documentado" para "Pronto" em cada marco, para conferir em entre
 
 ### Marco 3, multiagente, integrações e governança (F4 a F6)
 
-- `contract_review` e `brief_drafting` com aprovação humana no console.
+- `contract_review` e `brief_drafting` com aprovação humana no console (F4, pronta no código), em `apps/api/src/ementa_api/console/` ([ADR 0012](adr/0012-console-fastapi-htmx.md)):
+  - páginas renderizadas no servidor com Jinja2 e HTMX, sem build de JavaScript;
+  - sessão no JWT da própria API, num cookie httponly e SameSite=Strict, e CSP sem script nem estilo inline;
+  - o texto editado inteiro, com as alterações do advogado marcadas palavra por palavra, como no controle de alterações de um editor de texto (`tracked_changes`);
+  - a mesma matriz de permissões da API (`can_call_route`, em `packages/ementa/src/ementa/domain/access.py`): cada página vale por uma rota REST e chama o mesmo serviço;
+  - testes em `apps/api/tests/test_console.py`, com o ponta a ponta da peça, da aprovação ao DOCX.
 - DataJud, `case_monitor`, Neo4j, GraphRAG e `intake` com conflito.
 - Sigilo roteado para o modelo local, RLS, `firm_analytics`, red team.
 

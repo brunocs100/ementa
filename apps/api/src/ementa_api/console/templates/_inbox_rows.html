@@ -1,0 +1,18 @@
+{% for a in items %}
+<tr>
+  <td class="doc">
+    <a class="titulo" href="/console/approvals/{{ a.id }}">{{ a.request.title }}</a>
+    {% if a.request.summary %}<span class="resumo">{{ a.request.summary | truncate(120) }}</span>{% endif %}
+  </td>
+  <td>{{ kind_labels.get(a.request.kind, a.request.kind) }}</td>
+  <td>{{ people.get(a.requested_by, a.requested_by) }}</td>
+  <td class="quando"><time datetime="{{ a.created_at.isoformat() }}">{{ a.created_at | when }}</time></td>
+</tr>
+{% endfor %}
+{% if next_cursor %}
+<tr class="mais">
+  <td colspan="4">
+    <button class="botao discreto" type="button" hx-get="/console/approvals/rows?status={{ status }}&amp;cursor={{ next_cursor }}" hx-target="closest tr" hx-swap="outerHTML">Carregar mais</button>
+  </td>
+</tr>
+{% endif %}
