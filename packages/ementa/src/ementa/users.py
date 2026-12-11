@@ -7,6 +7,8 @@ are in docs/SEGURANCA-E-GOVERNANCA.md. Nobody here is real.
 import hashlib
 import hmac
 import secrets
+import uuid
+from collections.abc import Collection
 from dataclasses import dataclass
 from functools import cache
 from typing import Any
@@ -95,6 +97,14 @@ create table if not exists {schema}.users (
 """
 
 
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+    except ValueError:
+        return False
+    return True
+
+
 def _user(row: dict[str, Any]) -> FirmUser:
     return FirmUser(str(row["id"]), row["username"], row["name"], Role(row["role"]))
 
@@ -148,6 +158,18 @@ class UserDirectory:
             verify_password(password, _decoy_hash())
             return None
         return _user(row) if verify_password(password, row["password_hash"]) else None
+
+    def names(self, user_ids: Collection[str]) -> dict[str, str]:
+        """The names of the users with these ids; an id that is no user is left out."""
+        ids = sorted({i for i in user_ids if _is_uuid(i)})
+        if not ids:
+            return {}
+        with self._connect() as conn:
+            rows = conn.execute(
+                self._sql("select id, name from {schema}.users where id = any(%s::uuid[])"),
+                (ids,),
+            ).fetchall()
+        return {str(row["id"]): row["name"] for row in rows}
 
 
 def seed_demo_users(directory: UserDirectory) -> list[FirmUser]:

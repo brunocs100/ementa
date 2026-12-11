@@ -42,6 +42,8 @@ class Settings(BaseSettings):
 
     otel_enabled: bool = True
     otel_endpoint: str = "http://localhost:4318"
+    # Where the console links a run's traces (Grafana Explore on the Tempo datasource).
+    grafana_url: str = "http://localhost:3000"
 
     embedding_model: str = "intfloat/multilingual-e5-large"
 

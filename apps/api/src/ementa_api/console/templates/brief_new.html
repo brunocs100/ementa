@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% set section = "brief" %}
+{% block title %}Nova peça{% endblock %}
+{% block content %}
+<div class="cabeca estreita">
+  <h1>Nova peça</h1>
+  <p class="sub">O agente pesquisa as teses, redige a petição inicial e confere cada citação. O rascunho volta para a sua aprovação.</p>
+</div>
+<form method="post" action="/console/briefs" class="formulario estreita">
+  {% if error %}<p class="erro" role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="form_key" value="{{ form_key }}">
+  <div class="campo">
+    <label for="template">Modelo do escritório</label>
+    <select id="template" name="template">
+      {% for value, label in templates %}<option value="{{ value }}"{% if value == template %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="campo">
+    <label for="facts">Fatos do caso</label>
+    <textarea id="facts" name="facts" rows="12" maxlength="20000" required aria-describedby="facts-ajuda">{{ facts }}</textarea>
+    <p class="ajuda" id="facts-ajuda">Conte como o cliente contou. Nomes e CPFs viram marcadores antes de chegar ao modelo; mesmo assim, use só dados fictícios.</p>
+  </div>
+  <button class="botao primario" type="submit">Pedir o rascunho</button>
+</form>
+{% endblock %}

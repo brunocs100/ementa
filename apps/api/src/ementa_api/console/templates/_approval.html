@@ -1,0 +1,58 @@
+<div id="aprovacao" class="aprovacao">
+  <header class="aprovacao-cabeca">
+    <h1>{{ approval.request.title }}</h1>
+    <span class="selo {{ approval.status }}">{{ approval_labels[approval.status] }}</span>
+  </header>
+  <div class="aprovacao-corpo">
+    {% include "_sheet.html" %}
+    <aside class="lado" aria-label="Decisão e detalhes">
+      {% if approval.request.summary %}
+      <section class="bloco">
+        <h2>O que conferir</h2>
+        <p>{{ approval.request.summary }}</p>
+      </section>
+      {% endif %}
+      {% if may_decide %}
+      <section class="bloco decisao">
+        <h2>Sua decisão</h2>
+        <form hx-post="/console/approvals/{{ approval.id }}/decision" hx-target="#aprovacao" hx-swap="outerHTML" hx-disabled-elt="find button" hx-confirm="Aprovar o rascunho como está? A decisão é definitiva.">
+          <input type="hidden" name="action" value="approve">
+          <button class="botao primario largo" type="submit">{{ icon("check") }}Aprovar</button>
+        </form>
+        <button class="botao largo" type="button" hx-get="/console/approvals/{{ approval.id }}/edit" hx-target="#folha" hx-swap="outerHTML">{{ icon("pencil-simple") }}Editar o texto</button>
+        <details class="rejeitar">
+          <summary class="botao perigo largo">{{ icon("x") }}Rejeitar</summary>
+          <form hx-post="/console/approvals/{{ approval.id }}/decision" hx-target="#aprovacao" hx-swap="outerHTML" hx-disabled-elt="find button">
+            <input type="hidden" name="action" value="reject">
+            <div class="campo">
+              <label for="motivo">Motivo, para o registro</label>
+              <textarea id="motivo" name="comment" rows="3" maxlength="4000"></textarea>
+            </div>
+            <button class="botao perigo" type="submit">Confirmar a rejeição</button>
+          </form>
+        </details>
+        <p class="ajuda">Nada sai sem a sua decisão. Ela é definitiva e entra na trilha de auditoria.</p>
+      </section>
+      {% elif approval.decision %}
+      <section class="bloco">
+        <h2>Decisão</h2>
+        <p><strong>{{ approval_labels[approval.status] }}</strong> por {{ decided_by }}, em {{ approval.decided_at | when }}.</p>
+        {% if approval.decision.comment %}<blockquote class="comentario">{{ approval.decision.comment }}</blockquote>{% endif %}
+      </section>
+      {% endif %}
+      {% if approval.status != "rejected" %}
+      <a class="botao largo" href="/console/approvals/{{ approval.id }}/docx" download>{{ icon("download-simple") }}{% if approval.status == "pending" %}Baixar a minuta em DOCX{% else %}Baixar o DOCX aprovado{% endif %}</a>
+      {% endif %}
+      <section class="bloco">
+        <h2>Detalhes</h2>
+        <dl class="dados">
+          <dt>Tipo</dt><dd>{{ kind_labels.get(approval.request.kind, approval.request.kind) }}</dd>
+          <dt>Pedido por</dt><dd>{{ requested_by }}</dd>
+          <dt>Chegou em</dt><dd>{{ approval.created_at | when }}</dd>
+          <dt>Classe do dado</dt><dd>{{ class_labels.get(approval.request.data_class, approval.request.data_class) }}</dd>
+        </dl>
+      </section>
+      {% include "_run.html" %}
+    </aside>
+  </div>
+</div>

@@ -1,0 +1,14 @@
+<section class="progresso" id="progresso"{% if following %} hx-get="/console/runs/{{ run.id }}/panel?passos=1" hx-trigger="{{ poll }}" hx-swap="outerHTML"{% endif %}>
+  <ol class="passos">
+    {% for label, state in steps %}
+    <li{% if state %} class="{{ state }}"{% endif %}{% if state == "agora" %} aria-current="step"{% endif %}>{{ label }}</li>
+    {% endfor %}
+  </ol>
+  {% if run.status == "failed" %}
+  <div class="aviso" role="alert"><strong>A execução falhou</strong><p>{{ run.error or "O agente parou antes de entregar o rascunho." }}</p></div>
+  {% elif finished %}
+  <p class="sub">Esta execução já terminou e a decisão está registrada.</p>
+  <p><a class="botao" href="/console/approvals?status={{ 'rejected' if run.status == 'rejected' else 'approved' }}">Abrir a caixa de aprovações</a></p>
+  {% endif %}
+  <a class="externo" href="{{ trace_url }}" target="_blank" rel="noopener noreferrer">{{ icon("arrow-square-out") }}Ver o trace no Grafana</a>
+</section>

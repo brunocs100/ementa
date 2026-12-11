@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set section = "inbox" %}
+{% block title %}Caixa de aprovações{% endblock %}
+{% block content %}
+<div class="cabeca">
+  <h1>Caixa de aprovações</h1>
+  <p class="sub">{% if everyone %}Os rascunhos de todo o escritório.{% else %}Os rascunhos das execuções que você pediu.{% endif %} Nada sai sem uma decisão.</p>
+</div>
+<nav class="abas" aria-label="Situação">
+  {% for value, label in tabs %}
+  <a href="/console/approvals?status={{ value }}"{% if value == status %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+{% if items %}
+<table class="lista">
+  <thead>
+    <tr><th scope="col">Documento</th><th scope="col">Tipo</th><th scope="col">Pedido por</th><th scope="col">Chegou em</th></tr>
+  </thead>
+  <tbody>
+    {% include "_inbox_rows.html" %}
+  </tbody>
+</table>
+{% else %}
+<div class="vazio">
+  {% if status == "pending" %}
+  <h2>Nada esperando a sua decisão</h2>
+  <p>Quando um agente terminar um rascunho, ele aparece aqui.</p>
+  <p class="acoes">
+    {% if nav.brief %}<a class="botao" href="/console/briefs/new">Pedir uma peça</a>{% endif %}
+    {% if nav.contract %}<a class="botao" href="/console/contracts/new">Revisar um contrato</a>{% endif %}
+  </p>
+  {% else %}
+  <h2>Nenhum rascunho nesta situação</h2>
+  <p>As decisões aparecem aqui depois que alguém aprova, edita ou rejeita.</p>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

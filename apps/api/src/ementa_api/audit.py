@@ -1,8 +1,10 @@
-"""Access trail of the REST API: one audit event per /v1 request, written after the response.
+"""Access trail of the REST API and the console: one audit event per /v1 request and per
+console page or action, written after the response.
 
-The event says who called (the user id from the token), which route (the template, as
-"POST /v1/legal-research"), the status and the duration. Never the body, the query string or
-the values in the path: any of them can carry personal data.
+The event says who called (the user id from the token or the console session), which route (the
+template, as "POST /v1/legal-research"), the status and the duration. Never the body, the query
+string or the values in the path: any of them can carry personal data. The console's static
+files and the status it polls while a run moves leave no event.
 """
 
 import time
@@ -25,6 +27,18 @@ HTTP_REQUEST = "http.request"
 
 DATA_CLASSES: Mapping[str, DataClass] = {LEGAL_RESEARCH_ROUTE: DataClass.PUBLIC}
 """What each route returns. A route not listed counts as restricted."""
+
+CONSOLE = "/console"
+UNAUDITED = frozenset({"GET /console/runs/{run_id}/panel"})
+"""Asked every 2 s while a run moves; it shows only the run's status."""
+
+
+def audited(path: str) -> bool:
+    if path == "/v1" or path.startswith("/v1/"):
+        return True
+    in_console = path == CONSOLE or path.startswith(CONSOLE + "/")
+    return in_console and not path.startswith(CONSOLE + "/static/")
+
 
 log = get_logger(__name__)
 
@@ -62,7 +76,7 @@ class AuditMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
-        if scope["type"] != "http" or not (path == "/v1" or path.startswith("/v1/")):
+        if scope["type"] != "http" or not audited(path):
             await self.app(scope, receive, send)
             return
         started = time.perf_counter()
@@ -79,8 +93,9 @@ class AuditMiddleware:
         finally:
             duration_ms = round((time.perf_counter() - started) * 1000)
             event = request_event(scope, status, duration_ms)
-            with anyio.CancelScope(shield=True):  # a client that hangs up still leaves a trail
-                await self._record(event)
+            if event.resource not in UNAUDITED:
+                with anyio.CancelScope(shield=True):  # a client that hangs up still leaves a trail
+                    await self._record(event)
 
     async def _record(self, event: AuditEvent) -> None:
         try:

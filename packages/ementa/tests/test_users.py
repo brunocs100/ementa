@@ -85,6 +85,19 @@ def test_authenticate_needs_the_right_password_of_a_known_user(directory: UserDi
 
 
 @pytest.mark.integration
+def test_names_finds_the_people_on_a_page_and_leaves_out_unknown_ids(
+    directory: UserDirectory,
+) -> None:
+    socia = directory.save("socia", "Helena Duarte", Role.SOCIA, "socia-demo")
+    associado = directory.save("associado", "Rafael Moreira", Role.ASSOCIADO, "associado-demo")
+
+    found = directory.names([socia.id, associado.id, str(uuid.uuid4()), "dev", "123.456.789-09"])
+
+    assert found == {socia.id: "Helena Duarte", associado.id: "Rafael Moreira"}
+    assert directory.names([]) == {}
+
+
+@pytest.mark.integration
 def test_saving_again_changes_role_and_password(directory: UserDirectory) -> None:
     before = directory.save("lucas", "Lucas Ferreira", Role.ESTAGIARIO, "antiga")
     after = directory.save("lucas", "Lucas Ferreira", Role.ASSOCIADO, "nova")

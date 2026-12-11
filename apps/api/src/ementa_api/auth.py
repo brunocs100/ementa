@@ -34,6 +34,7 @@ __all__ = [
     "current_user",
     "require_roles",
     "unauthorized",
+    "user_from_token",
 ]
 
 ALGORITHM = "HS256"
@@ -90,19 +91,25 @@ def unauthorized(detail: str) -> HTTPException:
     return HTTPException(status_code=401, detail=detail, headers={"WWW-Authenticate": "Bearer"})
 
 
+def user_from_token(token: str) -> User:
+    """The user a token names. Raises `jwt.ExpiredSignatureError` when it has expired, and
+    `jwt.InvalidTokenError` or ValueError when it is not one of ours."""
+    claims = jwt.decode(
+        token,
+        signing_key(),
+        algorithms=[ALGORITHM],
+        issuer=ISSUER,
+        options={"require": ["exp", "iat", "iss", "sub", "name", "role"]},
+    )
+    return User(id=claims["sub"], name=str(claims["name"]), role=Role(claims["role"]))
+
+
 def current_user(request: Request, token: Annotated[str | None, Depends(bearer)]) -> User:
     """The caller, from the bearer token. Kept in `request.state.user` for the audit trail."""
     if not token:
         raise unauthorized("Send a bearer token from POST /v1/auth/token.")
     try:
-        claims = jwt.decode(
-            token,
-            signing_key(),
-            algorithms=[ALGORITHM],
-            issuer=ISSUER,
-            options={"require": ["exp", "iat", "iss", "sub", "name", "role"]},
-        )
-        user = User(id=claims["sub"], name=str(claims["name"]), role=Role(claims["role"]))
+        user = user_from_token(token)
     except jwt.ExpiredSignatureError:
         raise unauthorized("The token has expired; get a new one at POST /v1/auth/token.") from None
     except (jwt.InvalidTokenError, ValueError):

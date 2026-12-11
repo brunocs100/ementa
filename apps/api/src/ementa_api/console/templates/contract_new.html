@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% set section = "contract" %}
+{% block title %}Revisar contrato{% endblock %}
+{% block content %}
+<div class="cabeca estreita">
+  <h1>Revisar contrato</h1>
+  <p class="sub">O agente confere cada cláusula contra o playbook do escritório e propõe a redação nova. O relatório volta para a sua aprovação.</p>
+</div>
+<form method="post" action="/console/contracts" enctype="multipart/form-data" class="formulario estreita">
+  {% if error %}<p class="erro" role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="form_key" value="{{ form_key }}">
+  <div class="campo">
+    <label for="file">Contrato</label>
+    <input id="file" name="file" type="file" accept=".md,.txt,.pdf,text/markdown,text/plain,application/pdf" required aria-describedby="file-ajuda">
+    <p class="ajuda" id="file-ajuda">Markdown, texto ou PDF com camada de texto, até 2 MiB. Há dez contratos fictícios em data/firm/contracts.</p>
+  </div>
+  <div class="campo opcao">
+    <input id="rules_only" name="rules_only" type="checkbox"{% if rules_only %} checked{% endif %} aria-describedby="rules-ajuda">
+    <label for="rules_only">Só as regras do playbook</label>
+    <p class="ajuda" id="rules-ajuda">Sem modelo e sem custo. Desmarcado, os critérios que pedem julgamento vão ao modelo rápido, uma chamada por cláusula.</p>
+  </div>
+  <button class="botao primario" type="submit">Enviar para revisão</button>
+</form>
+{% endblock %}

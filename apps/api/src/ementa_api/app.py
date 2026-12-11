@@ -31,6 +31,7 @@ from ementa_api.auth import (
     unauthorized,
 )
 from ementa_api.chat import Assistant, add_chat_routes
+from ementa_api.console import Directory, install_console
 from ementa_api.documents import Intake, documents_router
 from ementa_api.problems import (
     Problem,
@@ -109,10 +110,12 @@ def create_app(
     documents: Callable[[], Intake] = services.document_intake,
     drafting: Callable[[], Drafting] = services.drafting_intake,
     firm_documents: Callable[[], DocumentLookup] = services.document_store,
+    directory: Callable[[], Directory] = services.user_directory,
 ) -> FastAPI:
     """`can_use_tool(role, tool)` decides which of the assistant's tools a role gets; the
     default is the permission matrix in `ementa.domain.access`. `drafting` runs the drafting
-    agents and their approvals; `firm_documents` finds the contract a review is asked for."""
+    agents and their approvals; `firm_documents` finds the contract a review is asked for.
+    `directory` logs a lawyer into the console and names the people on its pages."""
     check_jwt_settings(get_settings())  # fails here, at startup, in prod without a secret
     app = FastAPI(
         title="Ementa API",
@@ -202,6 +205,7 @@ def create_app(
 
     app.include_router(documents_router(documents))
     app.include_router(drafting_router(drafting, firm_documents))
+    install_console(app, drafting, documents, directory)
 
     @app.get("/healthz", response_model=Health, tags=["ops"], summary="O processo está de pé")
     def healthz() -> Health:
