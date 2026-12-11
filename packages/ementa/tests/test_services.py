@@ -232,3 +232,23 @@ def test_the_contract_reviewer_is_built_once_and_loads_the_guard_on_the_first_re
     assert services.CONTRACT_PLAYBOOK.is_file()
     assert [r.rule for r in run.report.matrix] == ["foro-de-eleicao"]
     assert loaded == []  # a rules-only review needs no guard
+
+
+def test_the_mcp_contract_preview_keeps_its_runs_in_memory_not_in_postgres(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+
+    def postgres() -> Any:
+        raise AssertionError("a preview never reaches the Postgres checkpointer")
+
+    monkeypatch.setattr(services, "checkpointer", postgres)
+    monkeypatch.setattr(services, "model_registry", lambda: ModelRegistry(settings))
+    services.contract_review_preview.cache_clear()
+    try:
+        agent = services.contract_review_preview()
+        assert services.contract_review_preview() is agent
+    finally:
+        services.contract_review_preview.cache_clear()
+    assert isinstance(agent.graph.checkpointer, InMemorySaver)
+    assert agent.playbook.label == "consumer-services@1"

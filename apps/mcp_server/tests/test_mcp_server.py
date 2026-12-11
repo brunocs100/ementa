@@ -29,6 +29,7 @@ def test_server_lists_the_tools() -> None:
         "get_statute_article",
         "list_skills",
         "load_skill",
+        "review_contract",
         "search_legal_corpus",
     ]
 

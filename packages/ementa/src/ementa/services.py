@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.store.postgres import PostgresStore
 
@@ -196,6 +197,18 @@ def contract_review_agent() -> ContractReviewAgent:
     first review; a rules-only review loads no guard and calls no model."""
     return ContractReviewAgent(
         model_registry(), load_playbook(CONTRACT_PLAYBOOK), checkpointer(), _pii_guard
+    )
+
+
+@lru_cache
+def contract_review_preview() -> ContractReviewAgent:
+    """`contract_review` behind the MCP tool `review_contract`: the same models, playbook and PII
+    guard as `contract_review_agent()`, but its runs live in memory (`InMemorySaver`). A preview
+    stops at the lawyer's approval and nobody resumes it, so it must not reach the Postgres
+    checkpointer nor the approvals inbox; the tool reads the report and deletes the thread, and
+    the long-running server keeps nothing. Approving goes through POST /v1/contracts/{id}/review."""
+    return ContractReviewAgent(
+        model_registry(), load_playbook(CONTRACT_PLAYBOOK), InMemorySaver(), _pii_guard
     )
 
 
