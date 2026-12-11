@@ -36,7 +36,6 @@ from pydantic import ValidationError
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from ementa.agents.brief_drafting import export_docx
 from ementa.documents import MAX_BYTES, DocumentRejectedError, Upload
 from ementa.domain.access import (
     APPROVAL_DOCX_ROUTE,
@@ -58,6 +57,7 @@ from ementa_api.approvals import (
     BriefRequest,
     DecisionIn,
     Drafting,
+    docx_of,
 )
 from ementa_api.auth import Role, User, create_access_token, user_from_token
 from ementa_api.documents import Intake
@@ -644,16 +644,7 @@ def console_router(
         user: Annotated[User, Depends(granted(APPROVAL_DOCX_ROUTE))],
     ) -> Response:
         approval = await _visible_approval(drafting(), approval_id, user)
-        final = approval.final_text
-        if final is not None and approval.decision is not None:
-            data = export_docx(
-                approval.request.title,
-                final,
-                approved_by=approval.decision.decided_by,
-                approved_at=approval.decided_at,
-            )
-        else:
-            data = export_docx(approval.request.title, approval.request.draft)
+        data = await asyncio.to_thread(docx_of, approval, directory())
         name = f"ementa-{approval.id}.docx"
         return Response(
             content=data,

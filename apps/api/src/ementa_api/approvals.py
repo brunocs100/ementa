@@ -10,7 +10,7 @@ the resume once more, which is how a client retries after a 503.
 """
 
 import asyncio
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
 from typing import Annotated, Any, Protocol, Self
 from uuid import UUID
@@ -99,6 +99,27 @@ class Drafting(Protocol):
 
 class DocumentLookup(Protocol):
     def get(self, document_id: str) -> Document | None: ...
+
+
+class People(Protocol):
+    """The names behind the firm's user ids: the DOCX says who approved it."""
+
+    def names(self, user_ids: Collection[str]) -> dict[str, str]: ...
+
+
+def docx_of(approval: Approval, people: People) -> bytes:
+    """The draft with its notice until a lawyer decides; then the final text, with the name of
+    who approved it (the id, if that user is gone) and when."""
+    final = approval.final_text
+    if final is None or approval.decision is None:
+        return export_docx(approval.request.title, approval.request.draft)
+    decided_by = approval.decision.decided_by
+    return export_docx(
+        approval.request.title,
+        final,
+        approved_by=people.names({decided_by}).get(decided_by, decided_by),
+        approved_at=approval.decided_at,
+    )
 
 
 IdempotencyKey = Annotated[
@@ -341,7 +362,9 @@ async def _start(
 
 
 def drafting_router(
-    drafting: Callable[[], Drafting], documents: Callable[[], DocumentLookup]
+    drafting: Callable[[], Drafting],
+    documents: Callable[[], DocumentLookup],
+    people: Callable[[], People],
 ) -> APIRouter:
     router = APIRouter()
 
@@ -448,16 +471,7 @@ def drafting_router(
         approval_id: UUID, user: Annotated[User, Depends(authorized_user)]
     ) -> Response:
         approval = _visible(drafting().approval(str(approval_id)), user)
-        final = approval.final_text
-        if final is not None and approval.decision is not None:
-            data = export_docx(
-                approval.request.title,
-                final,
-                approved_by=approval.decision.decided_by,
-                approved_at=approval.decided_at,
-            )
-        else:
-            data = export_docx(approval.request.title, approval.request.draft)
+        data = docx_of(approval, people())
         name = f"ementa-{approval.id}.docx"
         return Response(
             content=data,

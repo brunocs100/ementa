@@ -204,7 +204,7 @@ def create_app(
         )
 
     app.include_router(documents_router(documents))
-    app.include_router(drafting_router(drafting, firm_documents))
+    app.include_router(drafting_router(drafting, firm_documents, directory))
     install_console(app, drafting, documents, directory)
 
     @app.get("/healthz", response_model=Health, tags=["ops"], summary="O processo está de pé")

@@ -515,8 +515,11 @@ def test_a_brief_goes_from_the_form_to_an_approved_docx_in_the_console() -> None
     assert docx.headers["content-disposition"] == (
         f'attachment; filename="ementa-{approval.id}.docx"'
     )
-    text = "\n".join(p.text for p in Docx(BytesIO(docx.content)).paragraphs)
+    document = Docx(BytesIO(docx.content))
+    text = "\n".join(p.text for p in document.paragraphs)
+    header = "\n".join(p.text for s in document.sections for p in s.header.paragraphs)
     assert "Pede a devolução em dobro da tarifa." in text
+    assert f"Aprovado por {ASSOCIADO.name} em " in header
 
 
 def test_a_second_decision_is_refused_in_the_alert_area() -> None:

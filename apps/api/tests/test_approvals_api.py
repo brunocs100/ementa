@@ -10,7 +10,7 @@ import json
 import math
 import re
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, TypedDict
@@ -25,6 +25,7 @@ from langgraph.store.memory import InMemoryStore
 from ementa.agents.legal_research import ResearchAnswer
 from ementa.documents import Document, MediaType
 from ementa.pii import pii_guard
+from ementa.users import FirmUser
 from ementa_api.app import create_app
 from ementa_api.auth import Role, User, create_access_token
 from ementa_kit.audit import MemoryAuditLog
@@ -191,6 +192,17 @@ class NoResearch:
         raise AssertionError("not used here")
 
 
+class People:
+    """The names on the DOCX; the API has no console login to offer here."""
+
+    def authenticate(self, username: str, password: str) -> FirmUser | None:
+        raise AssertionError("not used here")
+
+    def names(self, user_ids: Collection[str]) -> dict[str, str]:
+        known = {u.id: u.name for u in (ASSOCIADO, OUTRO, SOCIA)}
+        return {i: known[i] for i in user_ids if i in known}
+
+
 @dataclass
 class Firm:
     store: MemoryDraftingStore
@@ -206,6 +218,7 @@ class Firm:
             audit=lambda: self.audit,
             drafting=lambda: self.intake,
             firm_documents=lambda: self.documents,
+            directory=People,
         )
         token = create_access_token(user)
         return TestClient(
@@ -564,4 +577,5 @@ def test_the_docx_carries_the_draft_notice_until_approved_and_then_who_approved(
     assert draft.status_code == final.status_code == 200
     assert draft.headers["content-type"].startswith("application/vnd.openxmlformats")
     assert "Rascunho" in text_of(draft.content)
-    assert ASSOCIADO.id in text_of(final.content)
+    assert f"Aprovado por {ASSOCIADO.name} em " in text_of(final.content)
+    assert ASSOCIADO.id not in text_of(final.content)  # a name, not the user's id
