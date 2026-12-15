@@ -2,7 +2,7 @@
 
 A Ementa em duas páginas: o que é, por que existe, como funciona e o que dá para mostrar.
 
-**Status:** Documentado; primeira demo no Marco 1 (19/11/2026) · **Ver também:** [Plano](PLANO.md), [Arquitetura](ARQUITETURA.md), [Competências](COMPETENCIAS.md)
+**Status:** F0 a F4 no `main` (15/12/2026); o resto do plano está desenhado. Demo de 10 minutos ensaiada no [Roteiro](ROTEIRO-DEMO.md) · **Ver também:** [Plano](PLANO.md), [Arquitetura](ARQUITETURA.md), [Competências](COMPETENCIAS.md)
 
 ## Em uma frase
 
