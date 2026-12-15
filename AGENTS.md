@@ -4,7 +4,7 @@ Instruções para agentes de código (GitHub Copilot, Claude Code e outros) que 
 
 ## O projeto
 
-A Ementa é uma plataforma de agentes de IA para escritórios de advocacia, construída como projeto de portfólio. O plano está em `docs/PLANO.md` e a arquitetura em `docs/ARQUITETURA.md`. Hoje o repositório só tem documentação; o código entra a partir da F0, uma fase por sessão.
+A Ementa é uma plataforma de agentes de IA para escritórios de advocacia, construída como projeto de portfólio. O plano está em `docs/PLANO.md` e a arquitetura em `docs/ARQUITETURA.md`. O código das fases F0 a F4 está no `main`; as próximas entram uma fase por sessão.
 
 ## Onde fica cada coisa
 

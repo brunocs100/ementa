@@ -1,11 +1,43 @@
 # Roteiro da demo
 
-Como mostrar a Ementa em entrevista: preparação, demo de 5 minutos do Marco 1, demo de 15 minutos dos marcos seguintes, o console dos advogados (F4), perguntas prováveis e plano B.
+Como mostrar a Ementa em entrevista: a demo de 10 minutos para vaga de backend com IA, preparação, demo de 5 minutos do Marco 1, demo de 15 minutos dos marcos seguintes, o console dos advogados (F4), perguntas prováveis e plano B.
 
-**Status:** Documentado (a demo de 5 minutos roda a partir do Marco 1; a do console, a partir da F4) · **Ver também:** [Resumo](RESUMO.md), [Matriz de competências](COMPETENCIAS.md), [Agentes](AGENTES.md)
+**Status:** Pronto (a demo de 10 minutos foi ensaiada ponta a ponta em 15/12/2026, sem chave da OpenAI) · **Ver também:** [Resumo](RESUMO.md), [Matriz de competências](COMPETENCIAS.md), [Agentes](AGENTES.md)
 
 > [!IMPORTANT]
-> A demo é ao vivo, com tela compartilhada, e usa só dados fictícios e corpus público. O plano B é uma gravação. Os comandos abaixo ficam disponíveis no Marco 1.
+> A demo é ao vivo, com tela compartilhada, e usa só dados fictícios e corpus público. O plano B é uma gravação.
+
+## Demo de 10 minutos: backend com IA
+
+Cada passo mostra um requisito comum de vaga de backend com IA. A demo inteira roda sem chave da OpenAI e sem custo, e foi ensaiada ponta a ponta em 15/12/2026.
+
+Antes, com 15 minutos de folga:
+
+```powershell
+docker compose --profile core --profile obs up -d          # Postgres com pgvector, Redis e Grafana LGTM
+uv run ementa seed-users                                    # usuários fictícios; a senha é o usuário seguido de -demo
+uv run ementa-worker                                        # terminal 1: a fila (arq)
+uv run ementa-api                                           # terminal 2: API e console em http://127.0.0.1:8000
+npx -y @modelcontextprotocol/inspector uv run ementa-mcp    # terminal 3: o MCP Inspector, com a URL e o token
+```
+
+Aquecimento: uma revisão de contrato no console e um `uv run ementa search "cobrança indevida"`. Na primeira vez o modelo de embeddings carrega; depois, cada passo leva segundos.
+
+| Tempo | Requisito da vaga | O que mostrar | O que dizer |
+|---|---|---|---|
+| 0–1 min | Backend Python e microsserviços | `docker compose ps` e os três processos: API, worker e servidor MCP | "São três serviços Python. A API grava e enfileira no Redis, o worker roda o agente e o MCP expõe as ferramentas para qualquer cliente de IA." |
+| 1–2 min | API REST | `http://127.0.0.1:8000/docs`: 13 caminhos `/v1`, com JWT e papéis | "É FastAPI tipado. Cada rota tem uma linha na matriz de permissões, e um teste falha se faltar." |
+| 2–5 min | Agentes, LangGraph e humano no circuito | Passos 1 e 2 do [console](#console-dos-advogados-f4): revisão de contrato só com as regras, edição, aprovação e DOCX | "O grafo do LangGraph para no `interrupt()` e espera o advogado. A decisão entra na auditoria, e o worker retoma com o texto dele." |
+| 5–6 min | Observabilidade | Passo 3 do console: "Ver o trace no Grafana" | "É um trace só, da API ao worker, com os spans `gen_ai.*` do OpenTelemetry. Quando o modelo é chamado, custo e tokens viram atributos do span." |
+| 6–8 min | MCP, RAG e function calling | No MCP Inspector: Connect, List Tools, `search_legal_corpus` com "Comprei pela internet e me arrependi. Tenho quanto tempo para desistir?" e `calculate_deadline` com 2026-12-03, 15 dias úteis e RS | "A busca é híbrida no Postgres: pgvector, full-text em português, fusão RRF e reranker. O prazo é código testado: vence em 26/01/2027, e a saída lista cada dia pulado." |
+| 8–10 min | Qualidade e Git | GitHub: CI verde, `evals.yml`, um PR e os ADRs | "A avaliação roda no CI com 30 perguntas, e o reranker levou o recall@5 de 0,87 para 1,00. Cada decisão tem ADR." |
+
+Com a chave da OpenAI no `.env` (opcional, centavos por pergunta):
+
+- `uv run ementa ask "Comprei pela internet e me arrependi. Tenho quanto tempo para desistir?"`: responde 7 dias e cita o `cdc:art49`, conferido pelo verificador.
+- `uv run ementa ask "Cite a Súmula 999 do STJ sobre direito de arrependimento."`: a súmula não está no corpus, e o verificador tira a citação e avisa.
+
+Limite conhecido: o reranker (MiniLM multilíngue) erra a ordem em algumas perguntas curtas. Em "posso desistir da compra feita pela internet", o `cdc:art49` vem em 2º, atrás do `cpc:art272`. Use as perguntas da tabela. Se perguntarem, o recall@5 continua 1,00 no conjunto de 30 perguntas.
 
 ## Preparação
 
@@ -23,7 +55,7 @@ Faça 15 minutos antes, não na frente do entrevistador.
    uv run ementa ingest cdc
    ```
 
-3. Abrir o VS Code no repositório, conferir que o `ementa-mcp` aparece ativo nas ferramentas do Copilot em modo agente (configurado em `.vscode/mcp.json`).
+3. Opcional: abrir o VS Code no repositório e conferir que o `ementa-mcp` aparece ativo nas ferramentas do Copilot em modo agente (configurado em `.vscode/mcp.json`). Sem Copilot, use o MCP Inspector, como na demo de 10 minutos.
 4. Abrir o Grafana em `http://localhost:3000`, na tela de Explore com o Tempo selecionado.
 5. Abrir o repositório no GitHub, na aba Actions, com o último CI verde.
 6. Fazer uma pergunta de aquecimento, para o cache e o modelo de embeddings já estarem carregados.
@@ -34,7 +66,7 @@ Checklist rápido:
 |---|---|
 | Postgres de pé | `docker compose ps` mostra `postgres` saudável |
 | Corpus carregado | A ferramenta `search_legal_corpus` devolve o `cdc:art49` |
-| Chave da OpenAI | `.env` preenchido; orçamento do dia não estourado |
+| Chave da OpenAI | Só para as perguntas ao modelo: `.env` preenchido e orçamento do dia não estourado |
 | Grafana | Trace da pergunta de aquecimento aparece no Explore |
 
 ## Demo de 5 minutos (Marco 1)
@@ -174,7 +206,7 @@ O que evitar:
 - **Prints:** salvar em `docs/assets/` a resposta com citação verificada, a saída do prazo, a citação removida e o trace no Grafana.
 - **API da OpenAI fora do ar ou orçamento estourado:** `calculate_deadline` e `search_legal_corpus` funcionam sem LLM. Mostrar o prazo, a busca devolvendo o `cdc:art49` e um trace já gravado. No console, a revisão de contrato só com as regras do playbook também não usa o modelo.
 - **Docker com problema:** mostrar os prints, o CI no GitHub e os docs; a arquitetura se explica pelos diagramas.
-- **Copilot sem cota no plano Free:** usar o Claude Desktop ou o MCP Inspector apontando para o mesmo `ementa-mcp` (conferir limites do plano Free na F1).
+- **Copilot sem cota no plano Free:** usar o MCP Inspector (`npx -y @modelcontextprotocol/inspector uv run ementa-mcp`), o Claude Code ou o Claude Desktop apontando para o mesmo `ementa-mcp`.
 
 ---
 
